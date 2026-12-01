@@ -221,3 +221,11 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+jaipur new.xlsx
+~$jaipur new.xlsx
+# App logs
+logs/
+
+# Generated Excel output
+output/
