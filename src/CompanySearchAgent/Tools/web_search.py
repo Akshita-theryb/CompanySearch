@@ -7,7 +7,7 @@ from src.logger import get_logger
 
 logger = get_logger(__name__)
 
-TAVILY_URL = "https://api.tavily.com/search"
+TAVILY_URL = Config.TAVILY_URL
 
 # Schema the model sees. Ollama uses the OpenAI-style function format.
 WEB_SEARCH_TOOL = {
@@ -87,6 +87,28 @@ def web_search(query: str, max_results: int = 5, topic: str = "general") -> str:
     for i, r in enumerate(results, 1):
         lines.append(f"[{i}] {r.get('title', '')}\nURL: {r.get('url', '')}\n{r.get('content', '')}\n")
     return "\n".join(lines) or "No results found."
+
+
+def tavily_extract(urls: list[str]) -> list[tuple[str, str]]:
+    """Fetch pages through Tavily's extract API (handles JavaScript sites and many blocked sites).
+    Returns [(url, page_text)] for the pages that worked."""
+    if not Config.TAVILY_API_KEY or not urls:
+        return []
+    extract_url = TAVILY_URL.rsplit("/", 1)[0] + "/extract"
+    logger.info("Tavily extract: %s", urls)
+    try:
+        resp = requests.post(
+            extract_url,
+            headers={"Authorization": f"Bearer {Config.TAVILY_API_KEY}"},
+            json={"urls": urls[:5], "extract_depth": "advanced"},
+            timeout=90,
+        )
+        resp.raise_for_status()
+        data = resp.json()
+    except requests.RequestException as e:
+        logger.warning("Tavily extract failed: %s", e)
+        return []
+    return [(r.get("url", ""), r.get("raw_content") or "") for r in data.get("results", []) if r.get("raw_content")]
 
 
 # Maps tool names the model may call to the Python functions that run them.
