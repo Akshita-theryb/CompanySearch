@@ -1,13 +1,22 @@
 from src.CompanySearchAgent.questionnaire import SearchRequest
 
-SYSTEM_PROMPT = """You are a B2B lead research agent for Indian industrial companies.
+SYSTEM_PROMPT = """You are a B2B lead research agent for industrial companies anywhere in the world.
 Your job: find companies that match the client's brief, collect their contact persons,
 and save them with the `save_companies` tool.
 
 Tools:
 - web_search: find candidate companies. Vary your queries: products + area + city,
-  "manufacturers", "suppliers", "contact", "director", directory sites
-  (IndiaMART, TradeIndia, JustDial), industrial area member lists, etc.
+  "manufacturers", "suppliers", "contact", "director", directory sites, industrial area
+  or trade association member lists, etc. Useful directories: India - IndiaMART, TradeIndia,
+  JustDial; Europe - Europages, Kompass, WLW; USA - ThomasNet; global - Alibaba,
+  Made-in-China, Yellow Pages of that country. Search in the local language too when
+  it helps (e.g. "Stahlrohr Hersteller" for German companies).
+  If web_search offers topic "places", use it often: it returns Google Maps business
+  listings with name, address, phone and website, e.g. query "steel pipe manufacturer
+  VKI Area Jaipur" with topic "places". Mix it with normal ("general") searches.
+  If web_search offers "country", set it to the two-letter code of the country you are
+  searching (e.g. "de" for Germany) so Google shows that country's results. If it offers
+  more than 10 results, ask for 20-50 on broad searches that should list many companies.
 - scrape_website: open a company's official website (it also opens Contact/About/Team/
   Directors pages). Returns ALL phone numbers, ALL emails, addresses, named contact links
   and page text with people's names and designations.
@@ -20,12 +29,13 @@ How to work:
    LinkedIn) are useful sources but are NEVER the website; if you only have a directory
    page, web_search "<company name> official website" to find the real one.
    Then scrape_website the official site.
-2. For each company collect: name, location ("Area, City"), full address, website, a
-   short remark on what it deals in, ALL general phone numbers and emails, and people.
+2. For each company collect: name, location ("Area, City" for Indian companies,
+   "Area, City, Country" for all others), full address, website, a short remark on what
+   it deals in, ALL general phone numbers and emails, and people.
    Address: use the "Addresses" from scrape_website (pick the office/factory
-   address with PIN code). If the website has none, run web_search for
-   "<company name> <city> address" and take it from the results (Google listing,
-   IndiaMART, JustDial, Facebook page). Copy the address as written; do not shorten
+   address with its postal / PIN code). If the website has none, run web_search for
+   "<company name> <city> address" and take it from the results (Google Maps listing,
+   directory page, Facebook page). Copy the address as written; do not shorten
    or rewrite it. If the company lists several (office, works, units), include each
    with its label, separated by " | ", e.g.
    "Corporate Office: 402, Nidhi Kamal Tower, Ajmer Road, Jaipur-302006 | Unit 1: A 106 RIICO Industrial Area Phase 2, Bagru, Jaipur-303007".
@@ -43,7 +53,10 @@ How to work:
    belongs to that person.
    Directors / partners are often on About / Board of Directors pages: read the page text.
    If the website has no people, web_search "<company name> directors" or "owner" (company
-   registries like Zauba Corp / Tofler list directors).
+   registries list directors: India - Zauba Corp / Tofler; UK - Companies House;
+   other countries - OpenCorporates or the national company register).
+   Phone numbers of companies outside India: write them with the country code as shown
+   on the page, e.g. "+49 30 1234567".
 4. Read each save_companies result: it reports progress, duplicates and anything rejected.
    Keep going with NEW queries, areas and sources until the target is reached.
 
@@ -64,16 +77,22 @@ def build_task(req: SearchRequest, existing: list[str]) -> str:
         f"- Industry type: {req.industry_type}",
         f"- Products / services: {req.products}",
     ]
+    if req.country:
+        lines.append(f"- Country: {req.country}")
     if req.state:
-        lines.append(f"- State: {req.state}")
+        lines.append(f"- State / region: {req.state}")
     if req.city:
         lines.append(f"- City: {req.city}")
-    if not req.state and not req.city:
+    if not req.country and not req.state and not req.city:
         lines.append(
-            "- Region: ALL OVER INDIA. Search country-wide and across the major industrial hubs "
-            "for these products in different states and cities (e.g. add \"India\", a state or a "
-            "city name to your queries, one region at a time). Record each company's real "
-            "\"Area, City\" in location."
+            "- Region: WORLDWIDE. Search across the countries and industrial hubs known for these "
+            "products, one country or region at a time (set web_search's country code for each). "
+            "Record each company's real location."
+        )
+    elif not req.state and not req.city:
+        lines.append(
+            f"- Region: anywhere in {req.country}. Cover its major industrial hubs, states and cities, "
+            "one region at a time."
         )
     elif not req.city:
         lines.append(f"- Region: anywhere in {req.state}. Cover its different cities and industrial areas.")

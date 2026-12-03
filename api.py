@@ -20,8 +20,9 @@ class ScrapeRequest(BaseModel):
 
 class SearchRequest(BaseModel):
     query: str = Field(..., examples=["metal casting manufacturer Jhotwara Industrial Area Jaipur"])
-    max_results: int = Field(5, ge=1, le=10)
-    topic: str = Field("general", description="general | news | finance")
+    max_results: int = Field(10, ge=1, le=50, description="serper: 10 results per page, 1 credit per page")
+    topic: str = Field("general", description="serper: general | places | news   tavily: general | news | finance")
+    country: str = Field("", description="Two-letter country code, e.g. in, de, us. Empty = worldwide (serper only)")
 
 
 class ExtractRequest(BaseModel):
@@ -39,7 +40,7 @@ def scrape(req: ScrapeRequest):
     model_text = format_site(site)
     pages = []
     for p in site["pages"]:
-        page = {k: v for k, v in p.items() if k != "links"}
+        page = {k: v for k, v in p.items() if k not in ("links", "lines")}
         page["links_found"] = [link for _, link in sorted(p["links"])]
         if not req.include_page_text:
             page["text"] = page["text"][:300]
@@ -51,8 +52,8 @@ def scrape(req: ScrapeRequest):
 
 @app.post("/search")
 def search(req: SearchRequest):
-    """Run a Tavily search; returns the exact text the model receives."""
-    return {"model_text": web_search(req.query, req.max_results, req.topic)}
+    """Run a search with the provider set in .env (SEARCH_PROVIDER); returns the exact text the model receives."""
+    return {"model_text": web_search(req.query, req.max_results, req.topic, req.country)}
 
 
 @app.post("/extract")

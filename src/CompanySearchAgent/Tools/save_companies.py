@@ -48,9 +48,9 @@ SAVE_COMPANIES_TOOL = {
                         "type": "object",
                         "properties": {
                             "company_name": {"type": "string"},
-                            "location": {"type": "string", "description": "'Area, City', e.g. 'VKI Area, Jaipur'"},
-                            "address": {"type": "string", "description": "Full postal address(es) with PIN code, exactly as found"},
-                            "website": {"type": "string", "description": "The company's OWN website (not IndiaMART/JustDial/Facebook)"},
+                            "location": {"type": "string", "description": "'Area, City' for India (e.g. 'VKI Area, Jaipur'), 'Area, City, Country' elsewhere"},
+                            "address": {"type": "string", "description": "Full postal address(es) with postal / PIN code, exactly as found"},
+                            "website": {"type": "string", "description": "The company's OWN website (not a directory like IndiaMART/Europages/ThomasNet, not Facebook)"},
                             "remark": {"type": "string", "description": "What the company deals in, e.g. 'TMT bars and tubular poles'"},
                             "general_phone_numbers": {"type": "array", "items": {"type": "string"},
                                                       "description": "ALL company numbers not tied to a named person"},
@@ -257,7 +257,7 @@ def save_companies(companies, store: MasterExcel, request: SearchRequest, eviden
         if is_new:
             company = store.add_company({
                 "CompanyName": name,
-                "Location": _s(raw.get("location")) or request.city or request.state or "India",
+                "Location": _s(raw.get("location")) or request.city or request.state or request.country,
                 "Address": address,
                 "Website": website,
                 "IndustryType": request.industry_type,
