@@ -305,6 +305,7 @@ def scrape_site(url: str) -> dict:
     thin = not site["pages"] or len(site["pages"][0]["text"]) < MIN_TEXT
     if not found_any or thin:
         targets = [p["url"] for p in site["pages"]] or [site["url"], site["url"] + "/contact-us", site["url"] + "/contact"]
+        site["tavily_fallback"] = True
         for page_url, text in tavily_extract(targets):
             site["pages"].append(_parse_text(text, page_url))
 

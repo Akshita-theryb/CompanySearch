@@ -222,8 +222,15 @@ __marimo__/
 # Streamlit
 .streamlit/secrets.toml
 
-jaipur new.xlsx
-~$jaipur new.xlsx
+# Secrets: any .env variant (.env.tmp is written briefly when Settings are saved), except the sample
+.env.*
+!.env.sample
+
+# Excel files hold company and contact data - never commit them; ~$ files are Excel's lock files
+*.xlsx
+*.xls
+~$*
+
 # App logs
 logs/
 
