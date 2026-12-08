@@ -19,6 +19,10 @@ DIRECTORY_DOMAINS = (
     "wikipedia.org", "sulekha.com", "yellowpages", "dial4trade.com", "go4worldbusiness.com",
     "alibaba.com", "made-in-china.com", "kompass.com", "dnb.com", "zoominfo.com", "glassdoor",
     "ambitionbox.com", "naukri.com", "apollo.io", "rocketreach.co", "wa.me", "whatsapp.com",
+    # International directories and registries
+    "europages", "wlw.de", "thomasnet.com", "opencorporates.com", "company-information.service.gov.uk",
+    "yelp.", "bbb.org", "manta.com", "globalsources.com", "tradekey.com", "ec21.com", "indiatradefair",
+    "bizapedia.com", "northdata.", "firmenwissen.", "cylex", "hotfrog.", "infobel.", "yell.com",
 )
 
 _IMAGE_EXT = (".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg")

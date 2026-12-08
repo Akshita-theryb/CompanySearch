@@ -21,6 +21,13 @@ class Config:
     if not TAVILY_URL.startswith("http"):
         TAVILY_URL = "https://api.tavily.com/search"
 
+    # Which service web_search uses: "serper" (Google results) or "tavily".
+    # Tavily is still used by the scraper as a fallback (Tavily Extract) either way.
+    SEARCH_PROVIDER = os.getenv("SEARCH_PROVIDER", "tavily").strip().lower()
+    SERPER_API_KEY = os.getenv("SERPER_API_KEY")
+    # Default Google country code (e.g. "in") when the model doesn't pick one. Empty = worldwide.
+    SERPER_COUNTRY = os.getenv("SERPER_COUNTRY", "").strip().lower()
+
     # Single master Excel file that every search appends to
     MASTER_FILE = ROOT_DIR / os.getenv("MASTER_FILE", "output/companies_master.xlsx")
     LOG_LEVEL = os.getenv("LOG_LEVEL", "INFO").upper()
