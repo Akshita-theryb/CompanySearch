@@ -235,6 +235,7 @@ def _parse_html(html: str, page_url: str) -> dict:
 
     return {
         "url": page_url, "title": title, "text": text, "source": "website",
+        "lines": _text_lines(soup.get_text("\n")),
         "phones": unique_phones(phones + find_phones(text)),
         "emails": list(dict.fromkeys(e for e in (clean_email(x) for x in emails + find_emails(text)) if e)),
         "addresses": _dedupe_addresses(addresses),
@@ -250,9 +251,15 @@ def _parse_text(text: str, page_url: str) -> dict:
     flat = " ".join(" ".join(lines).split())
     return {
         "url": page_url, "title": "", "text": flat, "source": "tavily-extract",
+        "lines": _text_lines(text),
         "phones": find_phones(flat), "emails": find_emails(flat),
         "addresses": _dedupe_addresses(addresses), "contact_links": [], "links": [],
     }
+
+
+def _text_lines(text: str) -> list[str]:
+    """Non-empty lines of a page, whitespace squeezed, repeats within the page removed."""
+    return list(dict.fromkeys(" ".join(line.split()) for line in text.splitlines() if line.strip()))
 
 
 # ---------------- main entry points ----------------
@@ -298,6 +305,7 @@ def scrape_site(url: str) -> dict:
     thin = not site["pages"] or len(site["pages"][0]["text"]) < MIN_TEXT
     if not found_any or thin:
         targets = [p["url"] for p in site["pages"]] or [site["url"], site["url"] + "/contact-us", site["url"] + "/contact"]
+        site["tavily_fallback"] = True
         for page_url, text in tavily_extract(targets):
             site["pages"].append(_parse_text(text, page_url))
 
@@ -312,8 +320,13 @@ def scrape_site(url: str) -> dict:
     return site
 
 
-def format_site(site: dict) -> str:
-    """Text version of scrape_site() for the model: totals first, then each page's text."""
+def format_site(site: dict, full: bool = False) -> str:
+    """Text version of scrape_site(): totals first, then each page's text.
+
+    For the model (full=False) each page shows only lines not already shown on an earlier
+    page of the same site (menus, headers and footers repeat on every page), up to
+    TEXT_LIMIT characters. full=True keeps every page's whole text; it is used as evidence
+    to verify saved details, never sent to the model."""
     if not site["ok"]:
         return f"Error: could not open {site['url']}: {site['error']}"
 
@@ -334,8 +347,15 @@ def format_site(site: dict) -> str:
         + ("\n".join(link_lines) or "  - none"),
         "",
     ]
+    shown: set[str] = set()
     for p in site["pages"]:
-        out.append(f"=== PAGE: {p['url']} ({p['title'] or p['source']})\nText: {p['text'][:TEXT_LIMIT]}\n")
+        if full:
+            text = p["text"]
+        else:
+            new = [line for line in (p.get("lines") or [p["text"]]) if line not in shown]
+            shown.update(new)
+            text = "\n".join(new)[:TEXT_LIMIT] or "(nothing new - same text as the pages above)"
+        out.append(f"=== PAGE: {p['url']} ({p['title'] or p['source']})\nText:\n{text}\n")
     return "\n".join(out)
 
 

@@ -7,6 +7,7 @@ from dataclasses import dataclass, fields
 class SearchRequest:
     industry_type: str
     products: str
+    country: str
     state: str
     city: str
     areas: str
@@ -22,12 +23,14 @@ QUESTIONS = [
      ["Steel/TMT", "Aluminium", "Copper & Brass", "Stainless Steel Pipes", "Casting & Forging"], True),
     ("products", "Which products or services should they deal in?",
      ["TMT bars, tubular poles", "MS pipes and tubes", "aluminium extrusion profiles"], True),
-    ("state", "Which state? (leave state and city empty to search all over India)",
-     ["Rajasthan", "Gujarat", "Punjab"], False),
-    ("city", "Which city? (leave empty to search the whole state / all of India)",
+    ("country", "Which country or countries? (leave empty to search WORLDWIDE)",
+     ["India", "Germany", "United States", "UAE, Saudi Arabia"], False),
+    ("state", "Which state / province / region? (leave empty to search the whole country)",
+     ["Rajasthan", "Bavaria", "Texas"], False),
+    ("city", "Which city? (leave empty to search the whole state / country)",
      ["Jaipur", "Ahmedabad", "Ludhiana"], False),
     ("areas", "Any specific areas / industrial zones in that city?",
-     ["VKI Area, Sitapura", "Bhiwadi", "Mansarovar Industrial Area"], False),
+     ["VKI Area, Sitapura", "Jebel Ali Free Zone", "Houston Ship Channel"], False),
     ("target", "How many NEW companies do you need (target)?",
      ["10", "20", "50"], True),
     ("business_type", "What type of business?",
@@ -39,6 +42,26 @@ QUESTIONS = [
 ]
 
 MAX_TARGET = 200
+
+
+def validate(answers: dict) -> tuple[SearchRequest | None, dict[str, str]]:
+    """Same rules as the terminal questionnaire. Returns (request, {}) or (None, {field: error})."""
+    values, errors = {}, {}
+    for name, _question, _examples, required in QUESTIONS:
+        raw = answers.get(name, "")
+        value = str(raw).strip() if raw is not None else ""
+        if name == "target":
+            if not (value.isdigit() and 1 <= int(value) <= MAX_TARGET):
+                errors[name] = f"Please enter a number between 1 and {MAX_TARGET}."
+                continue
+            values[name] = int(value)
+            continue
+        if required and not value:
+            errors[name] = "This one is required, please enter a value."
+        values[name] = value
+    if errors:
+        return None, errors
+    return SearchRequest(**values), {}
 
 
 def _ask(question: str, examples: list[str], required: bool) -> str:
