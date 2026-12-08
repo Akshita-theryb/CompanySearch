@@ -44,6 +44,26 @@ QUESTIONS = [
 MAX_TARGET = 200
 
 
+def validate(answers: dict) -> tuple[SearchRequest | None, dict[str, str]]:
+    """Same rules as the terminal questionnaire. Returns (request, {}) or (None, {field: error})."""
+    values, errors = {}, {}
+    for name, _question, _examples, required in QUESTIONS:
+        raw = answers.get(name, "")
+        value = str(raw).strip() if raw is not None else ""
+        if name == "target":
+            if not (value.isdigit() and 1 <= int(value) <= MAX_TARGET):
+                errors[name] = f"Please enter a number between 1 and {MAX_TARGET}."
+                continue
+            values[name] = int(value)
+            continue
+        if required and not value:
+            errors[name] = "This one is required, please enter a value."
+        values[name] = value
+    if errors:
+        return None, errors
+    return SearchRequest(**values), {}
+
+
 def _ask(question: str, examples: list[str], required: bool) -> str:
     hint = "" if required else "  (optional - press Enter to skip)"
     print(f"\n{question}{hint}")

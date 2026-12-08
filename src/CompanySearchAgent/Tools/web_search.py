@@ -15,12 +15,16 @@ import requests
 
 from src.config import Config
 from src.logger import get_logger
+from src.usage import record as record_usage
 
 logger = get_logger(__name__)
 
-TAVILY_URL = Config.TAVILY_URL
 SERPER_BASE_URL = "https://google.serper.dev"
-PROVIDER = Config.SEARCH_PROVIDER if Config.SEARCH_PROVIDER in ("serper", "tavily") else "tavily"
+
+
+def provider() -> str:
+    """The search service in use. Read on every call, so a change on the Settings screen applies at once."""
+    return Config.SEARCH_PROVIDER if Config.SEARCH_PROVIDER in ("serper", "tavily") else "tavily"
 
 # Topics each provider supports. The first one is the default.
 TOPICS = {
@@ -91,7 +95,9 @@ def _tool_schema(provider: str) -> dict:
     }
 
 
-WEB_SEARCH_TOOL = _tool_schema(PROVIDER)
+def web_search_tool() -> dict:
+    """The web_search schema for the provider in use now."""
+    return _tool_schema(provider())
 
 
 def _clean_link(url: str) -> str:
@@ -111,21 +117,22 @@ def web_search(query: str, max_results: int | None = None, topic: str = "general
     seen: keys of results already shown to the model in this session (Serper only). Those
     results are left out of the text and new keys are added, so the model never reads the
     same result twice."""
-    limit = SERPER_MAX_RESULTS if PROVIDER == "serper" else 10
-    default = SERPER_PAGE_SIZE if PROVIDER == "serper" else 5
+    prov = provider()
+    limit = SERPER_MAX_RESULTS if prov == "serper" else 10
+    default = SERPER_PAGE_SIZE if prov == "serper" else 5
     try:
         max_results = max(1, min(int(max_results), limit))
     except (TypeError, ValueError):
         max_results = default
-    if topic not in TOPICS[PROVIDER]:
+    if topic not in TOPICS[prov]:
         topic = "general"
     country = (country or Config.SERPER_COUNTRY or "").strip().lower()
     if len(country) != 2 or not country.isalpha():
         country = ""  # global search
 
     logger.info("Searching (%s): %r (max_results=%s, topic=%s, country=%s)",
-                PROVIDER, query, max_results, topic, country or "global")
-    if PROVIDER == "serper":
+                prov, query, max_results, topic, country or "global")
+    if prov == "serper":
         return _serper_search(query, max_results, topic, country, seen)
     return _tavily_search(query, max_results, topic)
 
@@ -161,6 +168,7 @@ def _serper_search(query: str, max_results: int, topic: str, country: str, seen:
                 return f"Error: web search failed: {e}"
             break  # keep the pages we already have
         credits += data.get("credits", 1)
+        record_usage("serper_credits", data.get("credits", 1))
         kg = kg or data.get("knowledgeGraph") or {}
         new = 0
         for r in data.get(result_key, []):
@@ -223,9 +231,10 @@ def _tavily_search(query: str, max_results: int, topic: str) -> str:
         logger.error("TAVILY_API_KEY is not set in .env")
         return "Error: TAVILY_API_KEY is not set in .env"
 
+    record_usage("tavily_search_calls")
     try:
         resp = requests.post(
-            TAVILY_URL,
+            Config.TAVILY_URL,
             headers={"Authorization": f"Bearer {api_key}"},
             json={
                 "query": query,
@@ -260,8 +269,9 @@ def tavily_extract(urls: list[str]) -> list[tuple[str, str]]:
     Returns [(url, page_text)] for the pages that worked."""
     if not Config.TAVILY_API_KEY or not urls:
         return []
-    extract_url = TAVILY_URL.rsplit("/", 1)[0] + "/extract"
+    extract_url = Config.TAVILY_URL.rsplit("/", 1)[0] + "/extract"
     logger.info("Tavily extract: %s", urls)
+    record_usage("tavily_extract_calls")
     try:
         resp = requests.post(
             extract_url,

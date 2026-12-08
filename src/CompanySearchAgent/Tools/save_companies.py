@@ -157,9 +157,10 @@ def _phone_type(phones: list[str]) -> str:
 
 
 def save_companies(companies, store: MasterExcel, request: SearchRequest, evidence: Evidence,
-                   get_site: Callable[[str], dict | None]) -> tuple[str, int]:
+                   get_site: Callable[[str], dict | None], report: dict | None = None) -> tuple[str, int]:
     """Returns (message for the model, number of NEW companies added).
-    get_site(url) returns the scraped website data (cached per domain) or None."""
+    get_site(url) returns the scraped website data (cached per domain) or None.
+    report: if given, filled with the same details as structured data (for run tracking)."""
     if not isinstance(companies, list):
         return "Error: 'companies' must be a list of company objects.", 0
 
@@ -252,12 +253,16 @@ def save_companies(companies, store: MasterExcel, request: SearchRequest, eviden
             address = " | ".join(site["addresses"][:3])
 
         # ---- add or merge into the master file ----
-        company = store.find_company(name, website)
+        # Same company = same website; without a website: same phone/email, or same name in the same city.
+        location = _s(raw.get("location")) or request.city or request.state or request.country
+        all_phones = [p for c in contacts for p in c["ContactNo"].split("/") if p]
+        all_emails = [e for c in contacts for e in c["Email"].split(", ") if e]
+        company, reason = store.match_company(name, website, location, all_phones, all_emails)
         is_new = company is None
         if is_new:
             company = store.add_company({
                 "CompanyName": name,
-                "Location": _s(raw.get("location")) or request.city or request.state or request.country,
+                "Location": location,
                 "Address": address,
                 "Website": website,
                 "IndustryType": request.industry_type,
@@ -276,10 +281,12 @@ def save_companies(companies, store: MasterExcel, request: SearchRequest, eviden
         n_updated += updated
         if is_new:
             added_companies.append(f"{name} ({len(company['contacts'])} contact rows)")
-        elif added or updated:
-            notes.append(f"{name}: already in master file - {added} contact(s) added, {updated} updated")
         else:
-            notes.append(f"{name}: already in master file with the same details - skipped")
+            same = f"'{company['CompanyName']}', {reason}" if company["CompanyName"] != name else reason
+            if added or updated:
+                notes.append(f"{name}: already in master file ({same}) - {added} contact(s) added, {updated} updated")
+            else:
+                notes.append(f"{name}: already in master file ({same}) with the same details - skipped")
 
     saved_msg = ""
     if store.unsaved:
@@ -294,6 +301,11 @@ def save_companies(companies, store: MasterExcel, request: SearchRequest, eviden
                 len(added_companies), n_added, n_updated)
     for n in notes:
         logger.info("  %s", n)
+
+    if report is not None:
+        report.update(companies_added=list(added_companies), contacts_added=n_added, contacts_updated=n_updated,
+                      notes=list(notes), file_written=saved_msg.startswith("Written"),
+                      file_locked=store.unsaved)
 
     msg = [f"Saved {len(added_companies)} new companies; {n_added} contact rows added, {n_updated} updated. {saved_msg}"]
     if added_companies:

@@ -71,7 +71,11 @@ Strict rules:
 """
 
 
-def build_task(req: SearchRequest, existing: list[str]) -> str:
+MAX_PAST_QUERIES = 80  # searches listed in a new cycle's brief (most recent first matter most)
+
+
+def build_task(req: SearchRequest, existing: list[str], resume: dict | None = None) -> str:
+    """The first user message of a cycle. resume (cycles 2+): cycle, max_cycles, reason, done, queries."""
     lines = [
         "Client brief:",
         f"- Industry type: {req.industry_type}",
@@ -105,6 +109,20 @@ def build_task(req: SearchRequest, existing: list[str]) -> str:
     if req.exclude:
         lines.append(f"- Exclude: {req.exclude}")
     lines.append(f"\nTarget: {req.target} NEW companies, each with at least one verified phone number or email.")
+    if resume:
+        still = max(req.target - resume["done"], 0)
+        lines.append(
+            f"\nThis is attempt {resume['cycle']} of {resume['max_cycles']} for this brief. The previous attempt "
+            f"{resume['reason']} with {resume['done']}/{req.target} new companies saved. "
+            f"Find the remaining {still}. Use NEW angles: other cities, industrial areas, countries, "
+            "directories, trade associations, product synonyms and local-language terms."
+        )
+        queries = resume.get("queries") or []
+        if queries:
+            shown = queries[-MAX_PAST_QUERIES:]
+            more = f" (latest {len(shown)} of {len(queries)})" if len(queries) > len(shown) else ""
+            lines.append(f"\nSearches already run{more} - do NOT repeat them or close variants:\n"
+                         + "\n".join(f"- {q}" for q in shown))
     if existing:
         lines.append("\nAlready in the master file (skip these):\n" + ", ".join(existing))
     lines.append("\nStart now.")
