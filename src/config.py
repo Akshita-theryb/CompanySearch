@@ -32,6 +32,8 @@ class Config:
     SERPER_COUNTRY: str
     MASTER_FILE: Path
     LOG_LEVEL: str
+    HOST: str
+    PORT: int
 
     @classmethod
     def load(cls):
@@ -59,6 +61,11 @@ class Config:
         # Single master Excel file that every search appends to
         cls.MASTER_FILE = ROOT_DIR / _env("MASTER_FILE", "output/companies_master.xlsx")
         cls.LOG_LEVEL = _env("LOG_LEVEL", "INFO").upper()
+
+        # Web app address. 127.0.0.1 = only this computer; 0.0.0.0 = other computers on the network too.
+        # Read once at start: changing them needs a restart.
+        cls.HOST = _env("HOST", "127.0.0.1").strip()
+        cls.PORT = int(_env("PORT", "8000"))
 
 
 Config.load()

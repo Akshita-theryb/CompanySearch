@@ -66,6 +66,7 @@ export function useGlobalStream() {
     es.onmessage = (m) => {
       const msg = JSON.parse(m.data);
       if (msg.type === "excel") setExcel(msg as ExcelState);
+      else if (msg.type === "runs_deleted") setFinishedTick((t) => t + 1); // another page deleted runs: refresh history
       else if (msg.type === "run_state") {
         const s = msg.state as RunState;
         const key = `${s.run_id}:${s.status}`;
