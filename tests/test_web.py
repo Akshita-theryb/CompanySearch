@@ -379,3 +379,45 @@ def test_download_only_this_run_excludes_older_rows(fake_agent, store, tmp_path)
         assert "Old Co" not in [v[1] for v in run_rows[4]]
     finally:
         m.close()
+
+
+# ------------------------------------------------------------------ deleting history
+def test_delete_selected_runs_keeps_companies(manager, store, tmp_path):
+    client = TestClient(api.create_app(manager))
+    finished = []
+    for _ in range(2):
+        BlockingSession.release = threading.Event()
+        run_id = manager.start(make_request())
+        BlockingSession.release.set()
+        wait_for(lambda: manager.active_run_id() is None)
+        finished.append(run_id)
+        time.sleep(1.1)  # run ids are per second
+    companies_before = len(store.companies)
+
+    r = client.post("/api/runs/delete", json={"run_ids": [finished[0], "nope", "../x"]})
+    assert r.status_code == 200
+    assert r.json() == {"deleted": [finished[0]], "skipped": ["nope", "../x"]}
+
+    ids = [run["run_id"] for run in client.get("/api/runs").json()["runs"]]
+    assert finished[0] not in ids and finished[1] in ids
+    assert not (tmp_path / "runs" / f"{finished[0]}.jsonl").exists()
+    assert client.get(f"/api/runs/{finished[0]}").status_code == 404
+    assert len(store.companies) == companies_before
+
+    restarted = RunManager(store, tmp_path / "runs")
+    try:
+        assert [run["run_id"] for run in restarted.list_runs()] == [finished[1]]
+    finally:
+        restarted.close()
+
+
+def test_running_search_cannot_be_deleted(manager):
+    client = TestClient(api.create_app(manager))
+    run_id = manager.start(make_request())
+    wait_for(lambda: manager.log(run_id).state()["status"] == "running")
+
+    r = client.post("/api/runs/delete", json={"run_ids": [run_id]})
+    assert r.json() == {"deleted": [], "skipped": [run_id]}
+    assert manager.log(run_id) is not None
+
+    assert client.post("/api/runs/delete", json={"run_ids": []}).status_code == 422

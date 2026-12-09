@@ -126,6 +126,10 @@ ul.notes li.rejected { color: var(--err); }
 .history th { font-size: 11.5px; color: var(--muted); font-weight: 600; }
 .history tbody tr { cursor: pointer; }
 .history tbody tr:hover { background: #f4f7fa; }
+.history-head { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; }
+.history-head h2 { margin: 0 auto 0 0; }
+.history th.check, .history td.check { width: 24px; cursor: default; }
+.history tbody tr.checked { background: #fdf1f0; }
 
 /* ---------- grid */
 .grid-wrap { display: flex; flex-direction: column; flex: 1; min-height: 0; }

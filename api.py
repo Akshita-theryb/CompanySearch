@@ -2,6 +2,7 @@
 
 Run from the project root:   python api.py
 Then open http://127.0.0.1:8000  (API docs: /docs, tool debug endpoints: /debug/...)
+HOST and PORT in .env set the address; HOST=0.0.0.0 lets other computers on the network open it.
 
 The frontend (web/) is built automatically with npm when web/dist is missing or out of date.
 """
@@ -128,6 +129,17 @@ def start_run(answers: dict, request: Request):
 @api_router.get("/runs")
 def list_runs(request: Request):
     return {"runs": mgr(request).list_runs(), "active_run_id": mgr(request).active_run_id()}
+
+
+class DeleteRuns(BaseModel):
+    run_ids: list[str] = Field(min_length=1, max_length=1000)
+
+
+@api_router.post("/runs/delete")
+def delete_runs(body: DeleteRuns, request: Request):
+    """Remove runs from the history. Companies they saved stay in the master file; the running search is skipped."""
+    deleted, skipped = mgr(request).delete_runs(body.run_ids)
+    return {"deleted": deleted, "skipped": skipped}
 
 
 def _log_or_404(request: Request, run_id: str):
@@ -345,7 +357,14 @@ app = None  # created in __main__ (after the frontend build) or by uvicorn via c
 if __name__ == "__main__":
     import uvicorn
 
+    import socket
+
     build_frontend()
-    uvicorn.run(create_app(), host="127.0.0.1", port=8000)
+    if Config.HOST in ("0.0.0.0", "::"):
+        print(f"Open http://{socket.gethostname()}:{Config.PORT} from any computer on the network "
+              f"(http://127.0.0.1:{Config.PORT} on this one)")
+    else:
+        print(f"Open http://{Config.HOST}:{Config.PORT}")
+    uvicorn.run(create_app(), host=Config.HOST, port=Config.PORT)
 else:
     app = create_app()

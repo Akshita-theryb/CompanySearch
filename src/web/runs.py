@@ -219,6 +219,28 @@ class RunManager:
             return None
         return RunLog.load(path)
 
+    def delete_runs(self, run_ids: list[str]) -> tuple[list[str], list[str]]:
+        """Remove runs from the history (their log files). The companies they saved stay in the master file.
+        The running search cannot be deleted. Returns (deleted, skipped)."""
+        deleted, skipped = [], []
+        with self._lock:
+            active = self._active[0].run_id if self._active else None
+            for run_id in dict.fromkeys(run_ids):
+                path = self.runs_dir / f"{run_id}.jsonl"
+                if (run_id == active or not run_id or "/" in run_id or "\\" in run_id or ".." in run_id
+                        or not path.exists()):
+                    skipped.append(run_id)
+                    continue
+                path.unlink()
+                self._history.pop(run_id, None)
+                self._live.pop(run_id, None)
+                self.run_brokers.pop(run_id, None)
+                deleted.append(run_id)
+        if deleted:
+            logger.info("Deleted %d run(s) from history: %s", len(deleted), ", ".join(deleted))
+            self.broker.publish({"type": "runs_deleted", "run_ids": deleted})
+        return deleted, skipped
+
     def active_run_id(self) -> str | None:
         with self._lock:
             return self._active[0].run_id if self._active else None

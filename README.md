@@ -50,8 +50,45 @@ Other endpoints: API docs at `/docs`, and the tool debug endpoints (`/debug/sear
 Frontend development: run `python api.py` and `cd web && npm run dev`, then open http://localhost:5173
 (API calls are proxied to port 8000).
 
-The server listens on `127.0.0.1` only, so the app can be opened only on the machine that runs it. There is
-no login: anyone who can open the page can start searches and change the Settings.
+By default the server listens on `127.0.0.1`, so only the machine that runs it can open the app. Set
+`HOST=0.0.0.0` in `.env` to let other computers on the office network open `http://<server-name>:8000`
+(`PORT` changes the port; restart after changing either). There is no login: anyone who can open the page can
+start searches and change the Settings, so use this on the office network only, never on the internet.
+
+## Running on an office machine as a Windows service
+
+The service starts the app automatically with Windows and restarts it if it stops. Run these in an
+**administrator** Command Prompt on the office machine; replace the paths with yours.
+
+1. Install Python and Node.js, copy the project, then in the project folder:
+   ```
+   pip install -r requirements.txt
+   copy .env.sample .env
+   cd web && npm install && npm run build && cd ..
+   ```
+   Fill in `.env` (or the Settings screen later) and set `HOST=0.0.0.0`.
+2. Check it works: `python api.py`, open `http://127.0.0.1:8000`, then stop it with Ctrl+C.
+3. Download NSSM (https://nssm.cc), put `nssm.exe` in e.g. `C:\Tools\nssm`, and install the service:
+   ```
+   C:\Tools\nssm\nssm.exe install CompanySearch "C:\Python312\python.exe" api.py
+   C:\Tools\nssm\nssm.exe set CompanySearch AppDirectory "D:\CompanySearching"
+   C:\Tools\nssm\nssm.exe set CompanySearch AppStdout "D:\CompanySearching\logs\service.log"
+   C:\Tools\nssm\nssm.exe set CompanySearch AppStderr "D:\CompanySearching\logs\service.log"
+   C:\Tools\nssm\nssm.exe set CompanySearch Start SERVICE_AUTO_START
+   C:\Tools\nssm\nssm.exe start CompanySearch
+   ```
+   `where python` shows the Python path. If Python was installed for one user only, also run
+   `nssm set CompanySearch ObjectName .\<windows-user> <password>` so the service runs as that user.
+4. Let the office network in (Windows Firewall, private/domain networks only):
+   ```
+   netsh advfirewall firewall add rule name="CompanySearch" dir=in action=allow protocol=TCP localport=8000 profile=private,domain
+   ```
+5. From another computer, open `http://<server-name>:8000` (`hostname` on the server shows its name).
+
+Day to day: `nssm restart CompanySearch` after changing `HOST`/`PORT`/`LOG_LEVEL`/`MASTER_FILE` or updating the
+code (run `npm run build` in `web/` first if the frontend changed); `nssm stop CompanySearch` / `nssm start
+CompanySearch`; `nssm remove CompanySearch confirm` to uninstall. Logs are in `logs/` (`app.log`, `service.log`).
+Keep the machine from sleeping (Power settings) or searches stop when it sleeps.
 
 ## How a search runs: rounds and cycles
 
